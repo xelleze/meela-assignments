@@ -89,10 +89,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/**
- * A failed API call. `status` is 0 when the server could not be reached. `retryAfter` is the
- * server's requested wait in milliseconds, from a Retry-After header.
- */
+// `status` is 0 when the server could not be reached; `retryAfter` is in milliseconds.
 export class ApiError extends Error {
   readonly status: number;
   readonly retryAfter: number | undefined;

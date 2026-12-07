@@ -1,84 +1,49 @@
 import { Check, CircleAlert, CloudOff, LoaderCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { SaveState } from "@/lib/autosave";
-import { cn } from "@/lib/utils";
 
-interface SaveIndicatorProps {
-  save: SaveState;
-  onRetry: () => void;
-}
+type View = { icon: ReactNode; text: string; className?: string };
 
-/**
- * Header save status; nothing shows while changes are only on the page. Routine "Saving…" and "Saved" changes are visual only, so screen
- * readers aren't interrupted on every answer; they hear about offline and failed saves.
- */
-export function SaveIndicator({ save, onRetry }: SaveIndicatorProps) {
-  // "Saved" confirms a save briefly, then fades so the header stays calm.
-  const [faded, setFaded] = useState(false);
-  const [status, setStatus] = useState(save.status);
-  if (save.status !== status) {
-    setStatus(save.status);
-    setFaded(false);
-  }
-  useEffect(() => {
-    if (save.status !== "saved") return;
-    const timer = setTimeout(() => setFaded(true), 2000);
-    return () => clearTimeout(timer);
-  }, [save.status]);
+const views: Record<Exclude<SaveState["status"], "idle">, View> = {
+  saving: { icon: <LoaderCircle className="size-4 animate-spin" />, text: "Saving…" },
+  retrying: { icon: <LoaderCircle className="size-4 animate-spin" />, text: "Trying again…" },
+  saved: {
+    icon: <Check className="size-4 text-bamboo" />,
+    text: "Saved",
+    className: "animate-out fade-out fill-mode-forwards delay-2000 duration-700",
+  },
+  offline: { icon: <CloudOff className="size-4" />, text: "Offline" },
+  error: {
+    icon: <CircleAlert className="size-4" />,
+    text: "Not saved",
+    className: "text-destructive",
+  },
+};
 
-  const announcement =
-    save.status === "offline"
-      ? "You’re offline. Your answers will save when you’re back online."
-      : save.status === "error"
-        ? "Your latest changes couldn’t be saved."
-        : "";
-
+// Screen readers only hear about offline and failed saves, not every routine save.
+export function SaveIndicator({ save, onRetry }: { save: SaveState; onRetry: () => void }) {
+  const view = save.status === "idle" ? null : views[save.status];
   return (
     <div className="flex items-center gap-2">
-      {save.status === "saving" && (
-        <span className="flex items-center gap-1.5">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          Saving…
-        </span>
-      )}
-      {save.status === "retrying" && (
-        <span className="flex items-center gap-1.5">
-          <LoaderCircle aria-hidden className="size-4 animate-spin" />
-          Trying again…
-        </span>
-      )}
-      {save.status === "saved" && (
-        <span
-          className={cn(
-            "flex items-center gap-1.5 transition-opacity duration-700",
-            faded && "opacity-0",
-          )}
-        >
-          <Check aria-hidden className="size-4 text-bamboo" />
-          Saved
-        </span>
-      )}
-      {save.status === "offline" && (
-        <span className="flex items-center gap-1.5" aria-hidden>
-          <CloudOff className="size-4" />
-          Offline
+      {view && (
+        <span aria-hidden className={`flex items-center gap-1.5 ${view.className ?? ""}`}>
+          {view.icon}
+          {view.text}
         </span>
       )}
       {save.status === "error" && (
-        <>
-          <span className="flex items-center gap-1.5 text-destructive" aria-hidden>
-            <CircleAlert className="size-4" />
-            Not saved
-          </span>
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            Retry
-          </Button>
-        </>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
       )}
       <span role="status" className="sr-only">
-        {announcement}
+        {save.status === "offline"
+          ? "You’re offline. Your answers will save when you’re back online."
+          : save.status === "error"
+            ? "Your latest changes couldn’t be saved."
+            : ""}
       </span>
     </div>
   );

@@ -30,11 +30,6 @@ const statusLabel: Record<SectionStatus, string> = {
   not_started: "Not started",
 };
 
-/**
- * Shared overview. Resume mode welcomes a returning user and continues where they left off;
- * review mode follows the last question. Both list every answer by section, flag missing
- * required answers and link to each question, which returns here after Continue.
- */
 export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
   const { steps, answers, submission, progress, submit } = useReadyIntake();
   const navigate = useNavigate();
@@ -42,7 +37,6 @@ export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
   const missing = sections.flatMap((section) => section.missing);
   const next = resumeStep(steps, answers, submission.current_section_id);
   const here = mode === "resume" ? paths.overview(submission.id) : paths.review(submission.id);
-  // Review shows every answer before submitting; resume starts collapsed.
   const [open, setOpen] = useState(() =>
     mode === "review" ? sections.map((s) => s.section.id) : [],
   );
@@ -195,7 +189,6 @@ export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
                   </Link>
                 </Button>
               )}
-              {/* Only enabled once every required answer is valid. */}
               <Button
                 variant={missing.length ? "outline" : "default"}
                 className="h-12 px-6"

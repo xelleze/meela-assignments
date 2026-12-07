@@ -20,14 +20,9 @@ interface ResumeDialogProps {
   submissionId: Uuid;
   open: boolean;
   onClose: () => void;
-  /** Where focus goes when the dialog closes. */
   onCloseAutoFocus?: (event: Event) => void;
 }
 
-/**
- * Optional save-and-resume popup: offers to email the resume link, then shows the link
- * itself. Email is never required, and answers are saved independently of it.
- */
 export function ResumeDialog({ submissionId, open, onClose, onCloseAutoFocus }: ResumeDialogProps) {
   const [view, setView] = useState<"ask" | "link">("ask");
   const [email, setEmail] = useState("");

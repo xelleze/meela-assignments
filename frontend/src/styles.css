@@ -3,8 +3,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* along. palette. The accent uses the existing HTML value (#93435f); the earlier
-   #a34f70 proposal is not used. Text pairs were checked for WCAG AA contrast. */
+/* along. palette; text pairs meet WCAG AA contrast. */
 :root {
   --frame: #efdce2;
   --canvas: #fcf0f3;
@@ -31,7 +30,6 @@
   --input: #9c7f8b;
   --ring: var(--brand);
   --radius: 0.75rem;
-  /* Space between the viewport edge and the rounded app screen. */
   --frame-gap: clamp(12px, 2.4vw, 36px);
 }
 
@@ -73,7 +71,6 @@
 
   --shadow-screen: 0 12px 42px #754b5d17;
 
-  /* Existing system stack; no external fonts until typography is agreed. */
   --font-sans:
     ui-rounded, "Avenir Next", Avenir, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;

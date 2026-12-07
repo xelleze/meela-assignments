@@ -3,9 +3,7 @@ import type { ReactNode } from "react";
 import { PandaLogo } from "@/components/brand/panda-logo";
 
 interface BrandHeaderProps {
-  /** Optional context label shown beside the wordmark, e.g. "Therapy intake". */
   descriptor?: string;
-  /** Right-hand slot reserved for the autosave status. */
   status?: ReactNode;
 }
 

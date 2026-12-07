@@ -16,7 +16,6 @@ import { emptyAnswer, isAnswered, type Answer } from "@/lib/intake";
 import { isPromptDismissed } from "@/lib/resume";
 import { paths } from "@/lib/routes";
 
-/** Route element for /intake/:submissionId/questions/:questionId. */
 export function QuestionRoute() {
   const { questionId } = useParams();
   const { steps, submission } = useReadyIntake();
@@ -26,7 +25,6 @@ export function QuestionRoute() {
   return <QuestionPage key={questionId} index={index} />;
 }
 
-// Whole-row targets keep options easy to hit on touch screens.
 const optionRow =
   "min-h-12 cursor-pointer gap-3 rounded-lg border border-input bg-card px-4 py-3 text-base leading-snug font-normal hover:bg-accent has-[[aria-checked=true]]:border-brand has-[[aria-checked=true]]:bg-brand-subtle";
 
@@ -71,7 +69,6 @@ function QuestionPage({ index }: { index: number }) {
   useEffect(() => {
     if (!offerResume) headingRef.current?.focus();
   }, [offerResume]);
-  // The section on screen is where a resumed intake picks up.
   useEffect(() => setSection(section.id), [setSection, section.id]);
 
   function update(changed: Answer) {
@@ -84,7 +81,6 @@ function QuestionPage({ index }: { index: number }) {
     const selected = new Set(answer.selected);
     if (checked) selected.add(optionId);
     else selected.delete(optionId);
-    // Keep the questionnaire's option order.
     update({
       ...answer,
       selected: question.options.filter((o) => selected.has(o.id)).map((o) => o.id),

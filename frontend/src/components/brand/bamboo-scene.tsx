@@ -27,7 +27,6 @@ function applyPose(svg: SVGSVGElement, layout: SceneLayout, pose: PandaPose) {
 }
 
 interface BambooSceneProps {
-  /** Play the climb-down entrance once on mount (skipped for reduced motion). */
   entrance?: boolean;
   /**
    * Intake progress from 0 to 1, which places a smaller panda along the stalk. Omit for the
@@ -37,11 +36,6 @@ interface BambooSceneProps {
   className?: string;
 }
 
-/**
- * Desktop artwork: a fixed, full-height bamboo stalk with the panda gripping it. Rear paws
- * pass behind the stalk and gripping paws in front of it. Decorative only; progress must
- * also be conveyed in text.
- */
 export function BambooScene({ entrance = false, progress, className }: BambooSceneProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -180,7 +174,6 @@ export function BambooScene({ entrance = false, progress, className }: BambooSce
         </pattern>
       </defs>
 
-      {/* Fixed backdrop for the welcome pose; it fades out once the panda starts climbing. */}
       {layout && (
         <ellipse
           cx="261"
@@ -191,7 +184,6 @@ export function BambooScene({ entrance = false, progress, className }: BambooSce
           style={{ opacity: held === undefined ? 0.52 : 0 }}
         />
       )}
-      {/* The ground shadow marks where the welcome panda comes to rest. */}
       {layout && held === undefined && (
         <ellipse
           cx="256"

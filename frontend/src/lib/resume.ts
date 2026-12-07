@@ -1,6 +1,5 @@
-// Only the resume UUID, and whether its save-and-resume popup was closed, is kept in the
-// browser; answers live in React state and PostgreSQL.
-// Storage can be unavailable (private mode, blocked cookies), so every call is best-effort.
+// Only the resume UUID and the popup dismissal live in the browser; answers never do.
+// Storage can be unavailable (private mode), so every call is best-effort.
 
 const KEY = "along:resume-id";
 
@@ -22,7 +21,6 @@ export function setResumeId(id: string) {
 
 const promptKey = (id: string) => `along:resume-prompt:${id}`;
 
-/** Whether the save-and-resume popup was already closed for this submission. */
 export function isPromptDismissed(id: string): boolean {
   try {
     return localStorage.getItem(promptKey(id)) !== null;
@@ -39,20 +37,15 @@ export function dismissPrompt(id: string) {
   }
 }
 
-/** After completion: the intake can't be resumed, so forget it and its popup preference. */
 export function forgetIntake(id: string) {
   if (getResumeId() === id) clearResumeId();
   try {
     localStorage.removeItem(promptKey(id));
-  } catch {
-    // Nothing to clear.
-  }
+  } catch {}
 }
 
 export function clearResumeId() {
   try {
     localStorage.removeItem(KEY);
-  } catch {
-    // Nothing to clear.
-  }
+  } catch {}
 }

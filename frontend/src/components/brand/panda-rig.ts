@@ -4,22 +4,15 @@
 // never moves; only the panda's parts do.
 
 export interface SceneLayout {
-  /** Element width in pixels; viewBox units only change when it does. */
   width: number;
-  /** Scene height in viewBox units. */
   height: number;
-  /** Panda scale on the welcome page. */
   scale: number;
-  /** Where the panda rests on the welcome page. */
   endY: number;
-  /** Where the entrance climb starts. */
   startY: number;
 }
 
-/** Offsets and angles for each rig part; zeros are the resting pose. */
 export interface PandaPose {
   y: number;
-  /** Size relative to the welcome panda; the intake uses a smaller, quieter panda. */
   zoom: number;
   hand: number;
   foot: number;
@@ -41,7 +34,6 @@ export function layoutScene(width: number, height: number): SceneLayout {
 
 const still = { hand: 0, foot: 0, rear: 0, head: 0, tilt: 0, arm: 0, armX: 0, armY: 0 };
 
-/** The welcome page's resting pose. */
 export function restPose(layout: SceneLayout): PandaPose {
   return { ...still, zoom: 1, y: layout.endY };
 }
@@ -60,7 +52,6 @@ export function progressPose(layout: SceneLayout, progress: number): PandaPose {
   return { ...still, zoom: INTAKE_ZOOM, y: lerp(top, bottom, clamp(progress)) };
 }
 
-/** `transform` values keyed by the scene's `data-part` groups. */
 export function poseTransforms(layout: SceneLayout, pose: PandaPose): Record<string, string> {
   const scale = layout.scale * pose.zoom;
   const body = `translate(${78 * (1 - scale)} ${pose.y}) scale(${scale})`;
@@ -174,7 +165,6 @@ export function movePose(
   };
 }
 
-/** Whether two poses put the panda in the same place, so no move is needed. */
 export function samePlace(a: PandaPose, b: PandaPose) {
   return Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.001;
 }

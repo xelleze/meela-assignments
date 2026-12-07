@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
 
-/** The along. panda mark. Decorative by default; pair it with visible text or pass a `title`. */
 export function PandaLogo({ title, ...props }: ComponentProps<"svg"> & { title?: string }) {
   return (
     <svg

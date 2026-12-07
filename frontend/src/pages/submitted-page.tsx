@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { paths } from "@/lib/routes";
 
-/** Confirmation, shown only for a submission the backend has completed. */
 export function SubmittedPage() {
   const { submission } = useReadyIntake();
   const headingRef = useRef<HTMLHeadingElement>(null);

@@ -37,14 +37,10 @@ export interface ReadyIntake extends Loaded {
   status: "ready";
   answers: Answers;
   progress: ReturnType<typeof progressOf>;
-  /** Updates an answer on screen; it is saved by the next `flush()`. */
   setAnswer: (questionId: Uuid, answer: Answer) => void;
-  /** Records the section on screen as the resume position. */
   setSection: (sectionId: Uuid) => void;
   save: SaveState;
-  /** Saves anything pending now; resolves once the server has confirmed every change. */
   flush: () => Promise<void>;
-  /** Saves anything pending, then completes the submission; rejects on any failure. */
   submit: () => Promise<void>;
 }
 
@@ -58,7 +54,6 @@ const IntakeContext = createContext<IntakeState>({ status: "idle" });
 
 export const useIntake = () => use(IntakeContext);
 
-/** For pages rendered inside `IntakeGate`, where the intake has loaded. */
 export function useReadyIntake(): ReadyIntake {
   const intake = useIntake();
   if (intake.status !== "ready") throw new Error("The intake has not loaded");
@@ -67,10 +62,6 @@ export function useReadyIntake(): ReadyIntake {
 
 const notSaving: SaveState = { status: "idle", unsaved: false };
 
-/**
- * Loads the submission in the URL and its questionnaire, holds the answers and saves them
- * through a queue. Answers live only in React state and PostgreSQL, never in browser storage.
- */
 export function IntakeProvider({
   submissionId,
   children,
@@ -121,13 +112,11 @@ export function IntakeProvider({
     })();
     return () => {
       controller.abort();
-      // Leaving this intake: pending changes still get one last attempt.
       saver?.dispose();
       if (saverRef.current === saver) saverRef.current = null;
     };
   }, [submissionId, attempt]);
 
-  // Closing or reloading the tab with unconfirmed changes asks first.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (!saverRef.current?.state.unsaved) return;

@@ -13,7 +13,6 @@ export function WelcomePage() {
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  // Returning users go straight to the overview of their saved intake.
   const resumeId = getResumeId();
   if (resumeId) return <Navigate replace to={paths.overview(resumeId)} />;
 
@@ -34,7 +33,6 @@ export function WelcomePage() {
 
   return (
     <>
-      {/* Phones: the bamboo the intake progress will follow, with the panda at the start. */}
       <BambooTrack value={0} className="mb-10 md:hidden" />
       <p className="mb-4 text-eyebrow text-brand uppercase md:mb-6">A space for you</p>
       <h1 className="mb-5 text-display md:mb-6">Let’s start with you.</h1>

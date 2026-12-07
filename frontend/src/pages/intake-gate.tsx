@@ -6,7 +6,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { resumeStep } from "@/lib/intake";
 import { paths } from "@/lib/routes";
 
-/** Route element for /intake/:submissionId: renders child pages once the intake has loaded. */
 export function IntakeGate() {
   const intake = useIntake();
   const onConfirmation = useMatch("/intake/:submissionId/submitted") !== null;
@@ -54,7 +53,6 @@ export function IntakeGate() {
   );
 }
 
-/** Sends the user to their first unanswered question, or to review when everything is done. */
 export function ContinueRedirect() {
   const { steps, answers, submission } = useReadyIntake();
   const step = resumeStep(steps, answers, submission.current_section_id);

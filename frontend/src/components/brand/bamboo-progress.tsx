@@ -6,10 +6,6 @@ const stalk =
 
 const toPercent = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 100);
 
-/**
- * Decorative horizontal bamboo with the miniature panda at `value` (0 to 1). The panda
- * moves only when `value` changes. Pair it with text, or use `BambooProgress`.
- */
 export function BambooTrack({ value, className }: { value: number; className?: string }) {
   const percent = toPercent(value);
   return (
@@ -30,17 +26,11 @@ export function BambooTrack({ value, className }: { value: number; className?: s
 }
 
 interface BambooProgressProps {
-  /** Completion from 0 to 1. */
   value: number;
-  /** Text equivalent, always visible, e.g. "Question 2 of 6". */
   label: string;
   className?: string;
 }
 
-/**
- * Intake progress. On phones the bamboo track shows it graphically; from `md` up the bamboo
- * is the side artwork, so only the text remains here.
- */
 export function BambooProgress({ value, label, className }: BambooProgressProps) {
   return (
     <div

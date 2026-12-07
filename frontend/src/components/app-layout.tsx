@@ -10,22 +10,14 @@ import { cn } from "@/lib/utils";
 
 interface AppFrameProps {
   children: ReactNode;
-  /** Context label beside the wordmark. */
   descriptor?: string;
-  /** Header slot opposite the logo, reserved for the autosave indicator. */
   status?: ReactNode;
   /** Intake progress; omit where there is none (welcome), `null` while an intake loads. */
   progress?: { value: number; label: string } | null;
-  /** Play the desktop panda's climb-down entrance when the frame first mounts. */
   entrance?: boolean;
 }
 
-/**
- * Shared page frame: brand header, content column and the full-height bamboo artwork.
- * Phones get horizontal bamboo progress above the content instead of the side artwork.
- */
 export function AppFrame({ children, descriptor, status, progress, entrance }: AppFrameProps) {
-  // Each page starts at the top, both in the desktop scroll area and on phones.
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -43,8 +35,7 @@ export function AppFrame({ children, descriptor, status, progress, entrance }: A
           {progress && (
             <BambooProgress className="mt-6" value={progress.value} label={progress.label} />
           )}
-          {/* Side padding keeps focus rings and the card shadow inside the scroll area; the
-              edges fade so scrolled content doesn't end in a hard cut. */}
+          {/* Side padding keeps focus rings inside the scroll area; the edges fade on scroll. */}
           <main
             ref={mainRef}
             className="scrollbar-subtle flex flex-1 flex-col justify-center-safe py-9 md:-mx-3 md:min-h-0 md:overflow-y-auto md:px-3 md:py-8 md:[mask-image:linear-gradient(transparent,#000_1.5rem,#000_calc(100%_-_1.5rem),transparent)]"
@@ -52,11 +43,9 @@ export function AppFrame({ children, descriptor, status, progress, entrance }: A
             {children}
           </main>
         </div>
-        {/* The artwork is centred in the space beside the content column (same width maths as
-            the column above), capped so it stays in proportion with the text on big monitors. */}
+        {/* Centred beside the content column (same width maths), capped for big monitors. */}
         <div className="pointer-events-none absolute inset-y-0 right-0 left-[calc(var(--pad)_+_min((100%_-_2*var(--pad))*0.49,38.75rem))] -z-10 hidden justify-center md:flex">
-          {/* During the intake the panda is small and hugs the stalk, which leaves the right of
-              the scene empty, so the scene slides over to keep stalk and panda centred. */}
+          {/* The small intake panda hugs the stalk, so the scene shifts to stay centred. */}
           <div
             className={cn(
               "size-full max-w-160 transition-transform duration-900 ease-in-out",
@@ -74,10 +63,6 @@ export function AppFrame({ children, descriptor, status, progress, entrance }: A
   );
 }
 
-/**
- * Layout route: pages render into one frame, so the header and artwork stay mounted while
- * the route changes. The intake in the URL is loaded here so the frame can show its progress.
- */
 export function AppLayout() {
   const submissionId = useMatch("/intake/:submissionId/*")?.params.submissionId;
   return (
@@ -88,7 +73,6 @@ export function AppLayout() {
 }
 
 function IntakeFrame() {
-  // The entrance belongs to the welcome page; intake pages place the panda by progress.
   const { pathname } = useLocation();
   const intake = useIntake();
   const submitted = intake.status === "ready" && intake.submission.status === "completed";

@@ -1,8 +1,5 @@
-// Pure intake logic: question order, answers, progress and the resume position.
-
 import type { AnswerPatch, Question, Questionnaire, SavedAnswer, Section, Uuid } from "@/lib/api";
 
-/** One page of the intake: a single question within its section. */
 export interface Step {
   section: Section;
   question: Question;
@@ -70,7 +67,6 @@ export function progressOf(steps: Step[], answers: Answers) {
   };
 }
 
-/** The answer as shown on the overview: chosen option labels, then any custom text. */
 export function describeAnswer(question: Question, answer: Answer | undefined): string {
   if (!answer) return "";
   const labels = question.options.filter((o) => answer.selected.includes(o.id)).map((o) => o.label);
@@ -85,12 +81,10 @@ export interface SectionProgress {
   steps: Step[];
   answered: number;
   total: number;
-  /** Required questions still without a valid answer; optional ones never block. */
   missing: Step[];
   status: SectionStatus;
 }
 
-/** Completion per section, in questionnaire order. */
 export function sectionsOf(steps: Step[], answers: Answers): SectionProgress[] {
   const sections = new Map<Uuid, Step[]>();
   for (const step of steps) {

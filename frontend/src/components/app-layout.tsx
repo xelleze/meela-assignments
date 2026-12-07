@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 
 import { BambooProgress } from "@/components/brand/bamboo-progress";
 import { BambooScene } from "@/components/brand/bamboo-scene";
@@ -13,13 +13,15 @@ interface AppFrameProps {
   status?: ReactNode;
   /** Intake progress; omit where there is none, e.g. on the welcome page. */
   progress?: { value: number; label: string };
+  /** Play the desktop panda's climb-down entrance when the frame first mounts. */
+  entrance?: boolean;
 }
 
 /**
  * Shared page frame: brand header, content column and the full-height bamboo artwork.
  * Phones get horizontal bamboo progress above the content instead of the side artwork.
  */
-export function AppFrame({ children, descriptor, status, progress }: AppFrameProps) {
+export function AppFrame({ children, descriptor, status, progress, entrance }: AppFrameProps) {
   return (
     <div className="min-h-svh p-(--frame-gap)">
       <div className="relative isolate flex min-h-[calc(100svh_-_2*var(--frame-gap))] flex-col overflow-hidden rounded-screen bg-background p-[clamp(20px,4vw,64px)] shadow-screen">
@@ -31,7 +33,7 @@ export function AppFrame({ children, descriptor, status, progress }: AppFramePro
           <main className="flex flex-1 flex-col justify-center py-9 md:py-14">{children}</main>
         </div>
         <div className="pointer-events-none absolute inset-y-0 right-[2%] -z-10 hidden w-[46%] md:block">
-          <BambooScene />
+          <BambooScene entrance={entrance} />
         </div>
       </div>
     </div>
@@ -43,8 +45,10 @@ export function AppFrame({ children, descriptor, status, progress }: AppFramePro
  * the route changes. Progress and save status will come from intake state once it exists.
  */
 export function AppLayout() {
+  // The entrance belongs to the welcome page; other pages open with the panda at rest.
+  const { pathname } = useLocation();
   return (
-    <AppFrame>
+    <AppFrame entrance={pathname === "/"}>
       <Outlet />
     </AppFrame>
   );

@@ -1,5 +1,13 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import {
+  entrancePose,
+  layoutScene,
+  poseTransforms,
+  restPose,
+  type PandaPose,
+  type SceneLayout,
+} from "@/components/brand/panda-rig";
 import { cn } from "@/lib/utils";
 
 interface Size {
@@ -7,21 +15,26 @@ interface Size {
   height: number;
 }
 
-// Ported from the welcome prototype's layout(). The scene is 500 units wide and its height
-// follows the element's aspect ratio, so the full-height bamboo never stretches. The pole
-// sits at x = 49..107; endY is where the panda rests.
-function layoutScene({ width, height }: Size) {
-  const sceneHeight = (500 * height) / width;
-  const scale = Math.min(1.02, (sceneHeight - 36) / 680);
-  return { height: sceneHeight, scale, endY: sceneHeight * 0.53 - scale * 350 };
+function applyPose(svg: SVGSVGElement, layout: SceneLayout, pose: PandaPose) {
+  for (const [part, transform] of Object.entries(poseTransforms(layout.scale, pose))) {
+    for (const group of svg.querySelectorAll(`[data-part="${part}"]`)) {
+      group.setAttribute("transform", transform);
+    }
+  }
+}
+
+interface BambooSceneProps {
+  /** Play the climb-down entrance once on mount (skipped for reduced motion). */
+  entrance?: boolean;
+  className?: string;
 }
 
 /**
- * Desktop artwork: a fixed, full-height bamboo stalk with the panda gripping it in its
- * resting pose. Rear paws pass behind the stalk and gripping paws in front of it.
- * Decorative only; progress must also be conveyed in text.
+ * Desktop artwork: a fixed, full-height bamboo stalk with the panda gripping it. Rear paws
+ * pass behind the stalk and gripping paws in front of it. Decorative only; progress must
+ * also be conveyed in text.
  */
-export function BambooScene({ className }: { className?: string }) {
+export function BambooScene({ entrance = false, className }: BambooSceneProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   // Gradient and pattern ids must be unique per instance.
@@ -47,11 +60,46 @@ export function BambooScene({ className }: { className?: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const layout = size && layoutScene(size);
+  const layout = useMemo(() => size && layoutScene(size.width, size.height), [size]);
+  // Pose transforms are written directly to the SVG so the animation never re-renders React.
+  const layoutRef = useRef<SceneLayout | null>(null);
+  const animating = useRef(false);
+  const played = useRef(false);
+
+  useLayoutEffect(() => {
+    layoutRef.current = layout;
+    if (layout && svgRef.current && !animating.current) {
+      applyPose(svgRef.current, layout, restPose(layout));
+    }
+  }, [layout]);
+
+  const ready = layout !== null;
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !ready || !entrance || played.current) return;
+    played.current = true;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    animating.current = true;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const current = layoutRef.current;
+      if (!current) return;
+      const pose = entrancePose((now - start) / 1000, current);
+      applyPose(svg, current, pose ?? restPose(current));
+      if (pose) frame = requestAnimationFrame(tick);
+      else animating.current = false;
+    };
+    tick(start);
+    return () => {
+      cancelAnimationFrame(frame);
+      animating.current = false;
+      if (layoutRef.current) applyPose(svg, layoutRef.current, restPose(layoutRef.current));
+    };
+  }, [ready, entrance]);
+
   const height = layout?.height ?? 780;
-  // The panda is drawn in the reference's own coordinates, then placed on the pole.
-  const body =
-    layout && `translate(${78 * (1 - layout.scale)} ${layout.endY}) scale(${layout.scale})`;
 
   return (
     <svg
@@ -119,8 +167,8 @@ export function BambooScene({ className }: { className?: string }) {
         </>
       )}
 
-      {body && (
-        <g data-part="behind" transform={body}>
+      {layout && (
+        <g data-part="behind">
           <g data-part="rear">
             <path
               d="M54 448C20 447 5 470 9 501C12 526 30 547 53 559L83 549 83 453Z"
@@ -142,8 +190,8 @@ export function BambooScene({ className }: { className?: string }) {
         <path d="M143 72Q187 80 192 112Q155 104 143 72Z" />
       </g>
 
-      {body && (
-        <g data-part="front" transform={body}>
+      {layout && (
+        <g data-part="front">
           <g data-part="torso">
             <path
               d="M104 309C142 305 183 309 236 322C284 327 312 359 310 421L304 478C303 530 268 564 223 577C168 588 113 560 93 516L95 364Z"

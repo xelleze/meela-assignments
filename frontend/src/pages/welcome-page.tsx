@@ -1,10 +1,13 @@
 import { ArrowRight } from "lucide-react";
 
+import { BambooTrack } from "@/components/brand/bamboo-progress";
 import { Button } from "@/components/ui/button";
 
 export function WelcomePage() {
   return (
     <>
+      {/* Phones: the bamboo the intake progress will follow, with the panda at the start. */}
+      <BambooTrack value={0} className="mb-10 md:hidden" />
       <p className="mb-4 text-eyebrow text-brand uppercase md:mb-6">A space for you</p>
       <h1 className="mb-5 text-display md:mb-6">Let’s start with you.</h1>
       <p className="mb-6 max-w-150 text-lead md:mb-8">

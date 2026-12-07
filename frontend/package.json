@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun ./index.html",
+    "dev": "bun ./dev.ts",
     "build": "bun run typecheck && bun ./build.ts",
     "lint": "oxlint --deny-warnings .",
     "format": "oxfmt --write .",

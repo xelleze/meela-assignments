@@ -9,6 +9,9 @@ use crate::{
     models::{AnswerPatch, QuestionType, Submission, SubmissionPatch, SubmissionStatus},
 };
 
+const MAX_ANSWERS_PER_SAVE: usize = 100;
+const MAX_FREE_TEXT_CHARS: usize = 2_000;
+
 pub(crate) async fn get<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Submission> {
     sqlx::query_as(include_str!("submission.sql"))
         .bind(id)
@@ -71,6 +74,11 @@ impl QuestionRules {
         required: bool,
     ) -> Result<Option<&'a str>, SaveError> {
         let text = free_text.filter(|value| !value.trim().is_empty());
+        if text.is_some_and(|value| value.chars().count() > MAX_FREE_TEXT_CHARS) {
+            return Err(SaveError::Invalid(
+                "Free text must be at most 2000 characters",
+            ));
+        }
         if text.is_some_and(|value| value.contains('\0')) {
             return Err(SaveError::Invalid(
                 "Free text cannot contain a null character",
@@ -183,6 +191,10 @@ pub(crate) async fn save(
     id: Uuid,
     patch: SubmissionPatch,
 ) -> Result<Submission, SaveError> {
+    // Each answer runs several queries while the submission row is locked.
+    if patch.answers.len() > MAX_ANSWERS_PER_SAVE {
+        return Err(SaveError::Invalid("A save may include at most 100 answers"));
+    }
     let mut tx = pool.begin().await?;
     let draft = lock_draft(&mut tx, id).await?;
 

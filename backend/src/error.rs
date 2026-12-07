@@ -36,10 +36,20 @@ pub(crate) fn database(error: sqlx::Error) -> Error {
         sqlx::Error::Database(db) => match db.kind() {
             ErrorKind::UniqueViolation | ErrorKind::ForeignKeyViolation => StatusCode::CONFLICT,
             ErrorKind::CheckViolation => StatusCode::UNPROCESSABLE_ENTITY,
+            // query_canceled: the statement_timeout expired.
+            _ if db.code().as_deref() == Some("57014") => StatusCode::SERVICE_UNAVAILABLE,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         },
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
+    if status.is_server_error() {
+        // Log only the SQLSTATE code: database messages can quote submitted values.
+        let code = error.as_database_error().and_then(|db| db.code());
+        log::error!(
+            "Database error (SQLSTATE {})",
+            code.as_deref().unwrap_or("none")
+        );
+    }
     Error::from_status(status)
 }
 
@@ -74,6 +84,7 @@ mod tests {
             ),
             (sqlx::Error::RowNotFound, StatusCode::NOT_FOUND),
             (sqlx::Error::PoolClosed, StatusCode::SERVICE_UNAVAILABLE),
+            (sqlx::Error::PoolTimedOut, StatusCode::SERVICE_UNAVAILABLE),
         ];
         for (error, expected) in cases {
             let response = response(database(error)).await;
@@ -88,5 +99,19 @@ mod tests {
                 format!(r#"{{"error":"{}"}}"#, expected.canonical_reason().unwrap())
             );
         }
+    }
+
+    #[sqlx::test]
+    async fn statement_timeouts_return_service_unavailable(pool: sqlx::PgPool) {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SET LOCAL statement_timeout = '20ms'")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let error = sqlx::query("SELECT pg_sleep(1)")
+            .execute(&mut *tx)
+            .await
+            .unwrap_err();
+        assert_eq!(database(error).status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 }

@@ -3,7 +3,7 @@ mod hello;
 mod submissions;
 
 use poem::{
-    EndpointExt, Request, Route,
+    Endpoint, EndpointExt, Request, Route,
     endpoint::{StaticFileEndpoint, StaticFilesEndpoint},
     get,
     http::header,
@@ -20,7 +20,7 @@ async fn limit_json_body(mut request: Request) -> poem::Result<Request> {
     Ok(request)
 }
 
-pub fn app() -> Route {
+pub fn app() -> impl Endpoint {
     let submissions = Route::new()
         .at("/", post(submissions::create.before(limit_json_body)))
         .at(
@@ -47,4 +47,6 @@ pub fn app() -> Route {
         .at("/favicon.ico", StaticFileEndpoint::new("www/favicon.ico"))
         .nest("/static/", StaticFilesEndpoint::new("www"))
         .at("*", StaticFileEndpoint::new("www/index.html"))
+        // Resume URLs contain the submission UUID; keep it out of Referer headers.
+        .with(SetHeader::new().overriding(header::REFERRER_POLICY, "no-referrer"))
 }

@@ -391,3 +391,26 @@ async fn rejects_invalid_ids_missing_resources_and_sectionless_forms(pool: PgPoo
         json!({"error": "Method Not Allowed"})
     );
 }
+
+#[sqlx::test]
+async fn rejects_oversized_answers_without_writing(pool: PgPool) {
+    let draft = post(&pool, json!({"form_id": FORM}), StatusCode::CREATED).await;
+    let id = draft["id"].as_str().unwrap();
+    let too_many: Vec<Value> = (1..=101u128)
+        .map(|n| json!({"question_id": Uuid::from_u128(n)}))
+        .collect();
+    for (edit, message) in [
+        (
+            json!({"answers": [{"question_id": QUESTION, "free_text": "x".repeat(2001)}]}),
+            "Free text must be at most 2000 characters",
+        ),
+        (
+            json!({"answers": too_many}),
+            "A save may include at most 100 answers",
+        ),
+    ] {
+        let error = patch(&pool, id, edit, StatusCode::UNPROCESSABLE_ENTITY).await;
+        assert_eq!(error, json!({"error": message}));
+    }
+    assert_eq!(get(&pool, id, StatusCode::OK).await, draft);
+}

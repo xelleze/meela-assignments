@@ -10,4 +10,6 @@ export const paths = {
   /** Resolves to the next unanswered question, or review. */
   continue: (id: Uuid) => `/intake/${id}/continue`,
   question: (id: Uuid, questionId: Uuid) => `/intake/${id}/questions/${questionId}`,
+  /** Confirmation; every link to a completed intake ends up here. */
+  submitted: (id: Uuid) => `/intake/${id}/submitted`,
 };

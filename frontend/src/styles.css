@@ -124,6 +124,10 @@
     outline: 3px solid var(--ring);
     outline-offset: 3px;
   }
+  /* Page headings take focus on arrival for screen readers; they aren't controls, so no ring. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
   /* Tailwind v4 gives buttons the default cursor; every enabled button gets a pointer. */
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {

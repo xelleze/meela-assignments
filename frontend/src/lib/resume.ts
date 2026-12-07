@@ -39,6 +39,16 @@ export function dismissPrompt(id: string) {
   }
 }
 
+/** After completion: the intake can't be resumed, so forget it and its popup preference. */
+export function forgetIntake(id: string) {
+  if (getResumeId() === id) clearResumeId();
+  try {
+    localStorage.removeItem(promptKey(id));
+  } catch {
+    // Nothing to clear.
+  }
+}
+
 export function clearResumeId() {
   try {
     localStorage.removeItem(KEY);

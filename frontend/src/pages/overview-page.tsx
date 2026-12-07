@@ -1,5 +1,5 @@
 import { ArrowRight, CircleAlert } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { useReadyIntake } from "@/components/intake-provider";
@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ApiError } from "@/lib/api";
+import { OfflineError } from "@/lib/autosave";
 import {
   describeAnswer,
   isAnswered,
@@ -34,21 +36,48 @@ const statusLabel: Record<SectionStatus, string> = {
  * required answers and link to each question, which returns here after Continue.
  */
 export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
-  const { steps, answers, submission, progress } = useReadyIntake();
+  const { steps, answers, submission, progress, submit } = useReadyIntake();
   const navigate = useNavigate();
   const sections = sectionsOf(steps, answers);
   const missing = sections.flatMap((section) => section.missing);
   const next = resumeStep(steps, answers, submission.current_section_id);
   const here = mode === "resume" ? paths.overview(submission.id) : paths.review(submission.id);
-  // Review opens the sections that still need something; resume starts collapsed.
+  // Review shows every answer before submitting; resume starts collapsed.
   const [open, setOpen] = useState(() =>
-    mode === "review" ? sections.filter((s) => s.missing.length).map((s) => s.section.id) : [],
+    mode === "review" ? sections.map((s) => s.section.id) : [],
   );
 
   const questionLink = (step: Step) => ({
     to: paths.question(submission.id, step.question.id),
     state: { returnTo: here },
   });
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Guards against a double click landing before the disabled state renders.
+  const inFlight = useRef(false);
+
+  async function submitIntake() {
+    if (inFlight.current || missing.length) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await submit();
+      navigate(paths.submitted(submission.id), { replace: true });
+    } catch (error) {
+      setSubmitError(
+        error instanceof OfflineError || !navigator.onLine
+          ? "You’re offline. Your answers are kept here, so submit again once you’re back online."
+          : error instanceof ApiError && error.status === 422
+            ? "Some required answers are missing or no longer valid. Check the marked questions, then submit again."
+            : "We couldn’t submit your intake. Your answers are kept here, so try again in a moment.",
+      );
+      setSubmitting(false);
+    } finally {
+      inFlight.current = false;
+    }
+  }
 
   function startOver() {
     clearResumeId();
@@ -156,17 +185,38 @@ export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
                 Start a new intake
               </Button>
             </>
-          ) : missing[0] ? (
-            <Button asChild className="h-12 px-6">
-              <Link {...questionLink(missing[0])}>
-                Answer missing questions
-                <ArrowRight />
-              </Link>
-            </Button>
           ) : (
-            <p className="text-hint text-muted-foreground">Submitting comes in the next step.</p>
+            <>
+              {missing[0] && (
+                <Button asChild className="h-12 px-6">
+                  <Link {...questionLink(missing[0])}>
+                    Answer missing questions
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              )}
+              {/* Only enabled once every required answer is valid. */}
+              <Button
+                variant={missing.length ? "outline" : "default"}
+                className="h-12 px-6"
+                disabled={missing.length > 0 || submitting}
+                onClick={submitIntake}
+              >
+                {submitting ? "Submitting…" : "Submit intake"}
+              </Button>
+              {missing.length > 0 && (
+                <p className="text-hint text-muted-foreground">
+                  Answer every required question to submit.
+                </p>
+              )}
+            </>
           )}
         </div>
+        {submitError && (
+          <p role="alert" className="font-medium text-destructive">
+            {submitError}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

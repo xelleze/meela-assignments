@@ -91,13 +91,16 @@ function IntakeFrame() {
   // The entrance belongs to the welcome page; intake pages place the panda by progress.
   const { pathname } = useLocation();
   const intake = useIntake();
+  const submitted = intake.status === "ready" && intake.submission.status === "completed";
   const progress =
     intake.status === "idle"
       ? undefined
       : intake.status === "ready"
         ? {
-            value: intake.progress.value,
-            label: `${intake.progress.answered} of ${intake.progress.total} required questions answered`,
+            value: submitted ? 1 : intake.progress.value,
+            label: submitted
+              ? "Intake submitted"
+              : `${intake.progress.answered} of ${intake.progress.total} required questions answered`,
           }
         : null;
   return (
@@ -105,7 +108,8 @@ function IntakeFrame() {
       entrance={pathname === "/"}
       descriptor={intake.status === "idle" ? undefined : "Therapy intake"}
       status={
-        intake.status === "ready" && (
+        intake.status === "ready" &&
+        !submitted && (
           // A manual retry that fails again shows up in the indicator itself.
           <SaveIndicator save={intake.save} onRetry={() => void intake.flush().catch(() => {})} />
         )

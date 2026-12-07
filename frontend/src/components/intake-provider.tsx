@@ -20,7 +20,7 @@ import {
   type Answers,
   type Step,
 } from "@/lib/intake";
-import { clearResumeId, getResumeId, setResumeId } from "@/lib/resume";
+import { clearResumeId, forgetIntake, getResumeId, setResumeId } from "@/lib/resume";
 
 interface Loaded {
   form: Questionnaire;
@@ -44,6 +44,8 @@ export interface ReadyIntake extends Loaded {
   save: SaveState;
   /** Saves anything pending now; resolves once the server has confirmed every change. */
   flush: () => Promise<void>;
+  /** Saves anything pending, then completes the submission; rejects on any failure. */
+  submit: () => Promise<void>;
 }
 
 export type IntakeState =
@@ -105,7 +107,9 @@ export function IntakeProvider({
         });
         setAnswers(answersFrom(submission.answers));
         setLoad({ id: submissionId, status: "ready", form, submission, steps: stepsOf(form) });
-        setResumeId(submissionId);
+        // A completed intake can't be resumed, e.g. a stored id from a tab that submitted it.
+        if (submission.status === "completed") forgetIntake(submissionId);
+        else setResumeId(submissionId);
       } catch (error) {
         if (signal.aborted) return;
         // 400 is a malformed UUID; either way this link cannot be resumed.
@@ -141,6 +145,17 @@ export function IntakeProvider({
   }, []);
   const setSection = useCallback((sectionId: Uuid) => saverRef.current?.setSection(sectionId), []);
   const flush = useCallback(() => saverRef.current?.flush() ?? Promise.resolve(), []);
+  const submit = useCallback(async () => {
+    if (!submissionId) return;
+    await flush();
+    const completed = await api.completeSubmission(submissionId);
+    forgetIntake(submissionId);
+    setLoad((current) =>
+      current?.status === "ready" && current.id === completed.id
+        ? { ...current, submission: completed }
+        : current,
+    );
+  }, [submissionId, flush]);
 
   const value = useMemo<IntakeState>(() => {
     if (!submissionId) return { status: "idle" };
@@ -165,8 +180,9 @@ export function IntakeProvider({
       setSection,
       save: save?.id === submissionId ? save.state : notSaving,
       flush,
+      submit,
     };
-  }, [submissionId, load, answers, save, setAnswer, setSection, flush]);
+  }, [submissionId, load, answers, save, setAnswer, setSection, flush, submit]);
 
   return <IntakeContext value={value}>{children}</IntakeContext>;
 }

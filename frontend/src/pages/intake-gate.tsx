@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet } from "react-router";
+import { Link, Navigate, Outlet, useMatch } from "react-router";
 
 import { useIntake, useReadyIntake } from "@/components/intake-provider";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,17 @@ import { paths } from "@/lib/routes";
 /** Route element for /intake/:submissionId: renders child pages once the intake has loaded. */
 export function IntakeGate() {
   const intake = useIntake();
-  if (intake.status === "ready") return <Outlet />;
+  const onConfirmation = useMatch("/intake/:submissionId/submitted") !== null;
+  if (intake.status === "ready") {
+    // A completed intake is read-only: every link to it shows the confirmation, and the
+    // confirmation only exists once the backend has completed the submission.
+    const { id, status } = intake.submission;
+    const completed = status === "completed";
+    if (completed !== onConfirmation) {
+      return <Navigate replace to={completed ? paths.submitted(id) : paths.overview(id)} />;
+    }
+    return <Outlet />;
+  }
 
   if (intake.status === "error") {
     return (

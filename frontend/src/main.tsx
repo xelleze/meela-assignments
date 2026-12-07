@@ -5,6 +5,7 @@ import { AppLayout } from "@/components/app-layout";
 import { ContinueRedirect, IntakeGate } from "@/pages/intake-gate";
 import { OverviewPage } from "@/pages/overview-page";
 import { QuestionRoute } from "@/pages/question-page";
+import { SubmittedPage } from "@/pages/submitted-page";
 import { WelcomePage } from "@/pages/welcome-page";
 
 const root = document.getElementById("root");
@@ -21,6 +22,7 @@ createRoot(root).render(
           <Route path="review" element={<OverviewPage mode="review" />} />
           <Route path="continue" element={<ContinueRedirect />} />
           <Route path="questions/:questionId" element={<QuestionRoute />} />
+          <Route path="submitted" element={<SubmittedPage />} />
         </Route>
         <Route path="*" element={<Navigate replace to="/" />} />
       </Route>

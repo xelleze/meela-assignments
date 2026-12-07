@@ -30,8 +30,6 @@ cargo clippy --locked --all-targets -- -D warnings
 
 `GET /api/forms` lists form summaries in title order. `GET /api/forms/:id` returns the form with sections, questions, and options in position order. A malformed UUID returns HTTP 400 and a missing form returns HTTP 404.
 
-Run `cargo test --locked` from `backend/` with PostgreSQL running. The SQLx integration tests use `DATABASE_URL` and need a role that can create test databases. Each test runs against its own migrated database.
-
 ## Anonymous submissions
 
 The resume UUID grants access to the submission. Submission responses use `Cache-Control: no-store`. The API accepts JSON request bodies up to 1 MiB and returns HTTP 413 for larger bodies.

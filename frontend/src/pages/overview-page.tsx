@@ -37,9 +37,6 @@ export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
   const missing = sections.flatMap((section) => section.missing);
   const next = resumeStep(steps, answers, submission.current_section_id);
   const here = mode === "resume" ? paths.overview(submission.id) : paths.review(submission.id);
-  const [open, setOpen] = useState(() =>
-    mode === "review" ? sections.map((s) => s.section.id) : [],
-  );
 
   const questionLink = (step: Step) => ({
     to: paths.question(submission.id, step.question.id),
@@ -95,8 +92,7 @@ export function OverviewPage({ mode }: { mode: "resume" | "review" }) {
 
         <Accordion
           type="multiple"
-          value={open}
-          onValueChange={setOpen}
+          defaultValue={sections.map((s) => s.section.id)}
           className="rounded-lg border"
         >
           {sections.map((progressOfSection) => {

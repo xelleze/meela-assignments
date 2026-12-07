@@ -52,7 +52,7 @@ export class Autosaver {
   }
 
   get state(): SaveState {
-    const unsaved = this.#answers.size > 0 || this.#section !== this.#savedSection || this.#sending;
+    const unsaved = this.#answers.size > 0 || this.#sending;
     const status = this.#failed
       ? "error"
       : !navigator.onLine
@@ -74,7 +74,6 @@ export class Autosaver {
 
   setSection(sectionId: Uuid) {
     this.#section = sectionId;
-    this.#pump();
   }
 
   flush(): Promise<void> {
@@ -111,7 +110,7 @@ export class Autosaver {
     }
     const answers = [...this.#answers.values()];
     const section = this.#section !== this.#savedSection ? this.#section : undefined;
-    if (!answers.length && !section) {
+    if (!answers.length) {
       for (const waiter of this.#waiters.splice(0)) waiter.resolve();
       return this.#emit();
     }

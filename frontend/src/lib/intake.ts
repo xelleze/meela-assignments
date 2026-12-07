@@ -56,16 +56,33 @@ export function isAnswered(question: Question, answer: Answer | undefined): bool
 const answeredIn = (steps: Step[], answers: Answers) =>
   steps.filter((step) => isAnswered(step.question, answers[step.question.id]));
 
-/** Progress counts validly answered questions, not the position of the current page. */
+/**
+ * Progress counts required questions with a valid answer, not the position of the current
+ * page, so skipping an optional question never holds it back.
+ */
 export function progressOf(steps: Step[], answers: Answers) {
-  const answered = answeredIn(steps, answers).length;
-  return { answered, total: steps.length, value: steps.length ? answered / steps.length : 0 };
+  const required = steps.filter((step) => step.question.required);
+  const answered = answeredIn(required, answers).length;
+  return {
+    answered,
+    total: required.length,
+    value: required.length ? answered / required.length : 1,
+  };
+}
+
+/** The answer as shown on the overview: chosen option labels, then any custom text. */
+export function describeAnswer(question: Question, answer: Answer | undefined): string {
+  if (!answer) return "";
+  const labels = question.options.filter((o) => answer.selected.includes(o.id)).map((o) => o.label);
+  const text = answer.text.trim();
+  return [...labels, ...(text ? [`“${text}”`] : [])].join(", ");
 }
 
 export type SectionStatus = "not_started" | "in_progress" | "complete";
 
 export interface SectionProgress {
   section: Section;
+  steps: Step[];
   answered: number;
   total: number;
   /** Required questions still without a valid answer; optional ones never block. */
@@ -88,6 +105,7 @@ export function sectionsOf(steps: Step[], answers: Answers): SectionProgress[] {
       answered === 0 ? "not_started" : missing.length ? "in_progress" : "complete";
     return {
       section: sectionSteps[0]!.section,
+      steps: sectionSteps,
       answered,
       total: sectionSteps.length,
       missing,

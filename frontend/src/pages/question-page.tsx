@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 
 import { useReadyIntake } from "@/components/intake-provider";
+import { ResumeDialog } from "@/components/resume-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,6 +13,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { Question } from "@/lib/api";
 import { OfflineError } from "@/lib/autosave";
 import { emptyAnswer, isAnswered, type Answer } from "@/lib/intake";
+import { isPromptDismissed } from "@/lib/resume";
 import { paths } from "@/lib/routes";
 
 /** Route element for /intake/:submissionId/questions/:questionId. */
@@ -41,10 +43,14 @@ function instructions(question: Question) {
 function QuestionPage({ index }: { index: number }) {
   const { steps, answers, submission, setAnswer, setSection, flush } = useReadyIntake();
   const navigate = useNavigate();
+  const location = useLocation();
   const step = steps[index]!;
   const { section, question } = step;
   const previous = steps[index - 1];
   const next = steps[index + 1];
+  // Opened from the overview's Edit link: Continue and Back go back there.
+  const returnTo: unknown = location.state?.returnTo;
+  const back = typeof returnTo === "string" ? returnTo : undefined;
   const answer = answers[question.id] ?? emptyAnswer;
 
   const [invalid, setInvalid] = useState(false);
@@ -56,8 +62,15 @@ function QuestionPage({ index }: { index: number }) {
   const hintId = `${ids}-hint`;
   const errorId = `${ids}-error`;
   const textId = `${ids}-text`;
+  // Arriving here straight after the first section was saved offers the resume link, once.
+  const [offerResume, setOfferResume] = useState(
+    () => location.state?.offerResume === true && !isPromptDismissed(submission.id),
+  );
 
-  useEffect(() => headingRef.current?.focus(), []);
+  // The popup takes focus first when it opens, and hands it to the heading when it closes.
+  useEffect(() => {
+    if (!offerResume) headingRef.current?.focus();
+  }, [offerResume]);
   // The section on screen is where a resumed intake picks up.
   useEffect(() => setSection(section.id), [setSection, section.id]);
 
@@ -84,20 +97,13 @@ function QuestionPage({ index }: { index: number }) {
     update({ selected, text });
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (question.required && !isAnswered(question, answer)) {
-      setInvalid(true);
-      return;
-    }
+  // Leaving only once this page's changes are confirmed means progress never outruns the server.
+  async function saveAndGo(to: string, state?: object) {
     setSaving(true);
     setSaveError(null);
     try {
-      // Moving on only once this answer is confirmed means progress never outruns the server.
       await flush();
-      navigate(
-        next ? paths.question(submission.id, next.question.id) : paths.review(submission.id),
-      );
+      navigate(to, { state });
     } catch (error) {
       setSaveError(
         error instanceof OfflineError
@@ -108,17 +114,54 @@ function QuestionPage({ index }: { index: number }) {
     }
   }
 
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (question.required && !isAnswered(question, answer)) {
+      setInvalid(true);
+      return;
+    }
+    if (back) return void saveAndGo(back);
+    const firstSectionDone = section.id === steps[0]!.section.id && next?.section.id !== section.id;
+    void saveAndGo(
+      next ? paths.question(submission.id, next.question.id) : paths.review(submission.id),
+      { offerResume: firstSectionDone },
+    );
+  }
+
   return (
     <Card>
+      <ResumeDialog
+        submissionId={submission.id}
+        open={offerResume}
+        onClose={() => setOfferResume(false)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          headingRef.current?.focus();
+        }}
+      />
       <CardContent>
         <form onSubmit={submit} noValidate>
-          <p className="mb-3 text-eyebrow text-brand uppercase">
-            {section.title}
-            <span className="sr-only">, </span>
-            <span className="ml-2 font-normal tracking-normal text-muted-foreground normal-case">
-              Question {index + 1} of {steps.length}
-            </span>
-          </p>
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <p className="text-eyebrow text-brand uppercase">
+              {section.title}
+              <span className="sr-only">, </span>
+              <span className="ml-2 font-normal tracking-normal text-muted-foreground normal-case">
+                Question {index + 1} of {steps.length}
+              </span>
+            </p>
+            {!back && (
+              <Link
+                to={paths.review(submission.id)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void saveAndGo(paths.review(submission.id));
+                }}
+                className="shrink-0 text-hint text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                All answers
+              </Link>
+            )}
+          </div>
           <fieldset aria-describedby={invalid ? `${hintId} ${errorId}` : hintId}>
             <legend className="mb-2">
               <h1 id={headingId} ref={headingRef} tabIndex={-1} className="text-heading">
@@ -199,20 +242,20 @@ function QuestionPage({ index }: { index: number }) {
           </fieldset>
 
           <div className="mt-8 flex items-center gap-3">
-            {previous && (
+            {(back || previous) && (
               <Button asChild variant="outline" className="h-12 px-5">
                 <Link
-                  to={paths.question(submission.id, previous.question.id)}
+                  to={back ?? paths.question(submission.id, previous!.question.id)}
                   // Save this page's changes without holding up the move back.
                   onClick={() => void flush().catch(() => {})}
                 >
                   <ArrowLeft />
-                  Back
+                  {back ? "Back to answers" : "Back"}
                 </Link>
               </Button>
             )}
             <Button type="submit" className="ml-auto h-12 px-6" disabled={saving}>
-              {saving ? "Saving…" : next ? "Continue" : "Review answers"}
+              {saving ? "Saving…" : back ? "Save and return" : next ? "Continue" : "Review answers"}
               {!saving && <ArrowRight />}
             </Button>
           </div>

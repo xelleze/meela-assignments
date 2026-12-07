@@ -97,7 +97,7 @@ function IntakeFrame() {
       : intake.status === "ready"
         ? {
             value: intake.progress.value,
-            label: `${intake.progress.answered} of ${intake.progress.total} questions answered`,
+            label: `${intake.progress.answered} of ${intake.progress.total} required questions answered`,
           }
         : null;
   return (

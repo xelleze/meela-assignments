@@ -124,6 +124,11 @@
     outline: 3px solid var(--ring);
     outline-offset: 3px;
   }
+  /* Tailwind v4 gives buttons the default cursor; every enabled button gets a pointer. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 /* A slim rose scrollbar without arrow buttons. Chromium and Safari ignore the

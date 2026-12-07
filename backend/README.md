@@ -1,29 +1,8 @@
-# Backend template
+# Rust backend
 
-## Setup
+From the `backend` directory, start the development database and API with a current Rust toolchain and Docker Compose.
 
-1. Install sqlx cli
-
-    ```sh
-    $ cargo install sqlx-cli
-    ```
-
-2. Create the database.
-
-    ```sh
-    $ sqlx db create
-    ```
-
-3. Run sql migrations
-
-    ```sh
-    $ sqlx migrate run
-    ```
-
-## Usage
-
-Start the server
-
-```
+```sh
+docker compose up -d --wait db
 cargo run
 ```

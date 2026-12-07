@@ -4,11 +4,12 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
 dotenv = "0.15.0"
 env_logger = "0.11.8"
 log = "0.4.27"
 poem = { version = "3.1.11", features = ["static-files"] }
-serde = "1.0.219"
-sqlx = { version = "0.8.6", features = ["postgres", "runtime-tokio"] }
-thiserror = "2.0.12"
+serde = { version = "1.0.219", features = ["derive"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["postgres", "runtime-tokio", "macros", "migrate", "uuid", "chrono"] }
 tokio = { version = "1.45.1", features = ["full"] }
+uuid = { version = "1", features = ["serde"] }

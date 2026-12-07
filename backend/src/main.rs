@@ -11,7 +11,7 @@ use poem::{
     web::{Data, Json, Path},
 };
 use serde::Serialize;
-use sqlx::SqlitePool;
+use sqlx::PgPool;
 
 #[derive(Debug, thiserror::Error)]
 enum Error {
@@ -23,8 +23,8 @@ enum Error {
     Var(#[from] std::env::VarError),
     #[error(transparent)]
     Dotenv(#[from] dotenv::Error),
-    #[error("Query failed")]
-    QueryFailed,
+    #[error(transparent)]
+    Migration(#[from] sqlx::migrate::MigrateError),
 }
 
 impl ResponseError for Error {
@@ -33,8 +33,9 @@ impl ResponseError for Error {
     }
 }
 
-async fn init_pool() -> Result<SqlitePool, Error> {
-    let pool = SqlitePool::connect(&env::var("DATABASE_URL")?).await?;
+async fn init_pool() -> Result<PgPool, Error> {
+    let pool = PgPool::connect(&env::var("DATABASE_URL")?).await?;
+    sqlx::migrate!().run(&pool).await?;
     Ok(pool)
 }
 
@@ -45,15 +46,13 @@ struct HelloResponse {
 
 #[handler]
 async fn hello(
-    Data(pool): Data<&SqlitePool>,
+    Data(pool): Data<&PgPool>,
     Path(name): Path<String>,
 ) -> Result<Json<HelloResponse>, Error> {
-    let r = sqlx::query!("select concat('Hello ', $1) as hello", name)
+    let hello = sqlx::query_scalar("SELECT 'Hello ' || $1::text")
+        .bind(name)
         .fetch_one(pool)
         .await?;
-    let Some(hello) = r.hello else {
-        Err(Error::QueryFailed)?
-    };
 
     Ok(Json(HelloResponse { hello }))
 }

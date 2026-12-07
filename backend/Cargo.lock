@@ -118,10 +118,12 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "dotenv",
+ "email_address",
  "env_logger",
  "log",
  "poem",
  "serde",
+ "serde_json",
  "sqlx",
  "tokio",
  "uuid",
@@ -354,6 +356,12 @@ checksum = "48c757948c5ede0e46177b7add2e67155f70e33c07fea8284df6576da70b3719"
 dependencies = [
  "serde",
 ]
+
+[[package]]
+name = "email_address"
+version = "0.2.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ab6bbd053d3cdc62ba3de82aae11530a97bbd5b3a572fbdbcd0f0e545e3ff21"
 
 [[package]]
 name = "env_filter"

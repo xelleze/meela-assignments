@@ -3,6 +3,32 @@ use sqlx::error::ErrorKind;
 
 use crate::models::ErrorResponse;
 
+pub(crate) enum SaveError {
+    Database(sqlx::Error),
+    Invalid(&'static str),
+    Completed,
+}
+
+impl From<sqlx::Error> for SaveError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl From<SaveError> for Error {
+    fn from(error: SaveError) -> Self {
+        match error {
+            SaveError::Database(error) => database(error),
+            SaveError::Completed => Error::from_status(StatusCode::CONFLICT),
+            SaveError::Invalid(message) => {
+                let mut error = Error::from_status(StatusCode::UNPROCESSABLE_ENTITY);
+                error.set_data(ErrorResponse { error: message });
+                error
+            }
+        }
+    }
+}
+
 pub(crate) fn database(error: sqlx::Error) -> Error {
     let status = match &error {
         sqlx::Error::RowNotFound => StatusCode::NOT_FOUND,
@@ -14,18 +40,23 @@ pub(crate) fn database(error: sqlx::Error) -> Error {
         },
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
-    Error::new(error, status)
+    Error::from_status(status)
 }
 
 pub(crate) async fn response(error: Error) -> Response {
     let status = error.status();
     if status.is_server_error() {
-        log::error!("API request failed ({status}): {error}");
+        log::error!("API request failed ({status})");
     }
 
-    Json(ErrorResponse {
-        error: status.canonical_reason().unwrap_or("Request failed"),
-    })
+    Json(
+        error
+            .data::<ErrorResponse>()
+            .cloned()
+            .unwrap_or(ErrorResponse {
+                error: status.canonical_reason().unwrap_or("Request failed"),
+            }),
+    )
     .with_status(status)
     .into_response()
 }

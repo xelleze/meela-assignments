@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { Question } from "@/lib/api";
+import { OfflineError } from "@/lib/autosave";
 import { emptyAnswer, isAnswered, type Answer } from "@/lib/intake";
 import { paths } from "@/lib/routes";
 
@@ -38,7 +39,7 @@ function instructions(question: Question) {
 }
 
 function QuestionPage({ index }: { index: number }) {
-  const { steps, answers, submission, setAnswer, saveAnswer } = useReadyIntake();
+  const { steps, answers, submission, setAnswer, setSection, flush } = useReadyIntake();
   const navigate = useNavigate();
   const step = steps[index]!;
   const { section, question } = step;
@@ -47,7 +48,7 @@ function QuestionPage({ index }: { index: number }) {
   const answer = answers[question.id] ?? emptyAnswer;
 
   const [invalid, setInvalid] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ids = useId();
@@ -57,10 +58,13 @@ function QuestionPage({ index }: { index: number }) {
   const textId = `${ids}-text`;
 
   useEffect(() => headingRef.current?.focus(), []);
+  // The section on screen is where a resumed intake picks up.
+  useEffect(() => setSection(section.id), [setSection, section.id]);
 
   function update(changed: Answer) {
+    // Changes are saved by Continue or Back, so trying options out sends nothing.
     setAnswer(question.id, changed);
-    if (isAnswered(changed)) setInvalid(false);
+    if (isAnswered(question, changed)) setInvalid(false);
   }
 
   function toggle(optionId: string, checked: boolean) {
@@ -82,20 +86,24 @@ function QuestionPage({ index }: { index: number }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (question.required && !isAnswered(answer)) {
+    if (question.required && !isAnswered(question, answer)) {
       setInvalid(true);
       return;
     }
     setSaving(true);
-    setSaveFailed(false);
+    setSaveError(null);
     try {
-      // Saving the next question's section keeps the resume position up to date.
-      await saveAnswer(question.id, answer, (next ?? step).section.id);
+      // Moving on only once this answer is confirmed means progress never outruns the server.
+      await flush();
       navigate(
         next ? paths.question(submission.id, next.question.id) : paths.review(submission.id),
       );
-    } catch {
-      setSaveFailed(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof OfflineError
+          ? "You’re offline. Your answer is kept here and will save when you’re back online."
+          : "We couldn’t save your answer. It’s kept here, so try again in a moment.",
+      );
       setSaving(false);
     }
   }
@@ -173,6 +181,7 @@ function QuestionPage({ index }: { index: number }) {
                   onChange={(event) => changeText(event.target.value)}
                   placeholder="In your own words"
                   autoComplete="off"
+                  maxLength={2000}
                   className="h-12 bg-card"
                   aria-invalid={invalid || undefined}
                 />
@@ -192,7 +201,11 @@ function QuestionPage({ index }: { index: number }) {
           <div className="mt-8 flex items-center gap-3">
             {previous && (
               <Button asChild variant="outline" className="h-12 px-5">
-                <Link to={paths.question(submission.id, previous.question.id)}>
+                <Link
+                  to={paths.question(submission.id, previous.question.id)}
+                  // Save this page's changes without holding up the move back.
+                  onClick={() => void flush().catch(() => {})}
+                >
                   <ArrowLeft />
                   Back
                 </Link>
@@ -203,9 +216,9 @@ function QuestionPage({ index }: { index: number }) {
               {!saving && <ArrowRight />}
             </Button>
           </div>
-          {saveFailed && (
+          {saveError && (
             <p role="alert" className="mt-3 text-right text-hint text-destructive">
-              We couldn’t save your answer. Check your connection and try again.
+              {saveError}
             </p>
           )}
         </form>

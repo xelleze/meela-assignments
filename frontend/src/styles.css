@@ -126,6 +126,28 @@
   }
 }
 
+/* A slim rose scrollbar without arrow buttons. Chromium and Safari ignore the
+   ::-webkit-scrollbar rules once the standard properties are set, so those are Firefox-only. */
+@utility scrollbar-subtle {
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--rose);
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--input);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rose) transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

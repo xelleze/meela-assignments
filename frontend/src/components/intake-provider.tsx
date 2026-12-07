@@ -4,11 +4,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
 import { ApiError, api, type Questionnaire, type Submission, type Uuid } from "@/lib/api";
+import { Autosaver, type SaveState } from "@/lib/autosave";
 import {
   answersFrom,
   progressOf,
@@ -35,9 +37,13 @@ export interface ReadyIntake extends Loaded {
   status: "ready";
   answers: Answers;
   progress: ReturnType<typeof progressOf>;
+  /** Updates an answer on screen; it is saved by the next `flush()`. */
   setAnswer: (questionId: Uuid, answer: Answer) => void;
-  /** Persists one answer together with the section the user is moving to. */
-  saveAnswer: (questionId: Uuid, answer: Answer, sectionId: Uuid) => Promise<void>;
+  /** Records the section on screen as the resume position. */
+  setSection: (sectionId: Uuid) => void;
+  save: SaveState;
+  /** Saves anything pending now; resolves once the server has confirmed every change. */
+  flush: () => Promise<void>;
 }
 
 export type IntakeState =
@@ -57,7 +63,12 @@ export function useReadyIntake(): ReadyIntake {
   return intake;
 }
 
-/** Loads the submission in the URL and its questionnaire, and holds the answers. */
+const notSaving: SaveState = { status: "idle", unsaved: false };
+
+/**
+ * Loads the submission in the URL and its questionnaire, holds the answers and saves them
+ * through a queue. Answers live only in React state and PostgreSQL, never in browser storage.
+ */
 export function IntakeProvider({
   submissionId,
   children,
@@ -68,16 +79,30 @@ export function IntakeProvider({
   const [load, setLoad] = useState<Load | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [attempt, setAttempt] = useState(0);
+  const [save, setSave] = useState<{ id: Uuid; state: SaveState } | null>(null);
+  const saverRef = useRef<Autosaver | null>(null);
 
   useEffect(() => {
     if (!submissionId) return;
     const controller = new AbortController();
     const { signal } = controller;
+    let saver: Autosaver | undefined;
     // Until this resolves, `load` belongs to another id (or is a retry), which reads as loading.
     void (async () => {
       try {
         const submission = await api.getSubmission(submissionId, { signal });
         const form = await api.getForm(submission.form_id, { signal });
+        saver = saverRef.current = new Autosaver({
+          save: (patch) => api.saveSubmission(submissionId, patch),
+          sectionId: submission.current_section_id,
+          onChange: (state) => setSave({ id: submissionId, state }),
+          onSaved: (saved) =>
+            setLoad((current) =>
+              current?.status === "ready" && current.id === saved.id
+                ? { ...current, submission: saved }
+                : current,
+            ),
+        });
         setAnswers(answersFrom(submission.answers));
         setLoad({ id: submissionId, status: "ready", form, submission, steps: stepsOf(form) });
         setResumeId(submissionId);
@@ -90,28 +115,32 @@ export function IntakeProvider({
         setLoad({ id: submissionId, status: "error", notFound });
       }
     })();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // Leaving this intake: pending changes still get one last attempt.
+      saver?.dispose();
+      if (saverRef.current === saver) saverRef.current = null;
+    };
   }, [submissionId, attempt]);
+
+  // Closing or reloading the tab with unconfirmed changes asks first.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!saverRef.current?.state.unsaved) return;
+      event.preventDefault();
+      // Older browsers only show the prompt when returnValue is set.
+      event.returnValue = "";
+    };
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, []);
 
   const setAnswer = useCallback((questionId: Uuid, answer: Answer) => {
     setAnswers((current) => ({ ...current, [questionId]: answer }));
+    saverRef.current?.change(toPatch(questionId, answer));
   }, []);
-
-  const saveAnswer = useCallback(
-    async (questionId: Uuid, answer: Answer, sectionId: Uuid) => {
-      if (!submissionId) return;
-      const submission = await api.saveSubmission(submissionId, {
-        current_section_id: sectionId,
-        answers: [toPatch(questionId, answer)],
-      });
-      setLoad((current) =>
-        current?.status === "ready" && current.id === submission.id
-          ? { ...current, submission }
-          : current,
-      );
-    },
-    [submissionId],
-  );
+  const setSection = useCallback((sectionId: Uuid) => saverRef.current?.setSection(sectionId), []);
+  const flush = useCallback(() => saverRef.current?.flush() ?? Promise.resolve(), []);
 
   const value = useMemo<IntakeState>(() => {
     if (!submissionId) return { status: "idle" };
@@ -133,9 +162,11 @@ export function IntakeProvider({
       answers,
       progress: progressOf(steps, answers),
       setAnswer,
-      saveAnswer,
+      setSection,
+      save: save?.id === submissionId ? save.state : notSaving,
+      flush,
     };
-  }, [submissionId, load, answers, setAnswer, saveAnswer]);
+  }, [submissionId, load, answers, save, setAnswer, setSection, flush]);
 
   return <IntakeContext value={value}>{children}</IntakeContext>;
 }

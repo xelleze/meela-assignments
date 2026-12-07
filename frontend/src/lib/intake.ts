@@ -38,14 +38,62 @@ export function toPatch(questionId: Uuid, answer: Answer): AnswerPatch {
   return { question_id: questionId, selected_option_ids: answer.selected, free_text: text || null };
 }
 
-export function isAnswered(answer: Answer | undefined): boolean {
-  return !!answer && (answer.selected.length > 0 || answer.text.trim() !== "");
+/**
+ * Whether `answer` is a valid answer to `question`, matching the API's rules: only the
+ * question's own options, custom text only where allowed, and for single-select exactly
+ * one option or one custom response.
+ */
+export function isAnswered(question: Question, answer: Answer | undefined): boolean {
+  if (!answer) return false;
+  const options = new Set(question.options.map((option) => option.id));
+  if (!answer.selected.every((id) => options.has(id))) return false;
+  const hasText = answer.text.trim() !== "";
+  if (hasText && !question.allow_free_text) return false;
+  const parts = answer.selected.length + (hasText ? 1 : 0);
+  return question.type === "single_select" ? parts === 1 : parts > 0;
 }
 
-/** Progress counts answered questions, not the position of the current page. */
+const answeredIn = (steps: Step[], answers: Answers) =>
+  steps.filter((step) => isAnswered(step.question, answers[step.question.id]));
+
+/** Progress counts validly answered questions, not the position of the current page. */
 export function progressOf(steps: Step[], answers: Answers) {
-  const answered = steps.filter((step) => isAnswered(answers[step.question.id])).length;
+  const answered = answeredIn(steps, answers).length;
   return { answered, total: steps.length, value: steps.length ? answered / steps.length : 0 };
+}
+
+export type SectionStatus = "not_started" | "in_progress" | "complete";
+
+export interface SectionProgress {
+  section: Section;
+  answered: number;
+  total: number;
+  /** Required questions still without a valid answer; optional ones never block. */
+  missing: Step[];
+  status: SectionStatus;
+}
+
+/** Completion per section, in questionnaire order. */
+export function sectionsOf(steps: Step[], answers: Answers): SectionProgress[] {
+  const sections = new Map<Uuid, Step[]>();
+  for (const step of steps) {
+    sections.set(step.section.id, [...(sections.get(step.section.id) ?? []), step]);
+  }
+  return [...sections.values()].map((sectionSteps) => {
+    const answered = answeredIn(sectionSteps, answers).length;
+    const missing = sectionSteps.filter(
+      (step) => step.question.required && !isAnswered(step.question, answers[step.question.id]),
+    );
+    const status: SectionStatus =
+      answered === 0 ? "not_started" : missing.length ? "in_progress" : "complete";
+    return {
+      section: sectionSteps[0]!.section,
+      answered,
+      total: sectionSteps.length,
+      missing,
+      status,
+    };
+  });
 }
 
 /**
@@ -58,5 +106,7 @@ export function resumeStep(steps: Step[], answers: Answers, sectionId: Uuid): St
     0,
     steps.findIndex((step) => step.section.id === sectionId),
   );
-  return steps.slice(start).find((step) => !isAnswered(answers[step.question.id])) ?? null;
+  return (
+    steps.slice(start).find((step) => !isAnswered(step.question, answers[step.question.id])) ?? null
+  );
 }

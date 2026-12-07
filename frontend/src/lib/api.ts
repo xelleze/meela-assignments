@@ -89,15 +89,29 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** A failed API call. `status` is 0 when the server could not be reached. */
+/**
+ * A failed API call. `status` is 0 when the server could not be reached. `retryAfter` is the
+ * server's requested wait in milliseconds, from a Retry-After header.
+ */
 export class ApiError extends Error {
   readonly status: number;
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, message: string, options?: ErrorOptions) {
+  constructor(status: number, message: string, options?: ErrorOptions & { retryAfter?: number }) {
     super(message, options);
     this.name = "ApiError";
     this.status = status;
+    this.retryAfter = options?.retryAfter;
   }
+}
+
+/** Retry-After is either a number of seconds or an HTTP date. */
+function retryAfterMs(header: string | null): number | undefined {
+  if (!header?.trim()) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
 function isErrorResponse(value: unknown): value is ErrorResponse {
@@ -135,7 +149,9 @@ async function request<T>(
   signal?.throwIfAborted();
   if (!response.ok) {
     const message = isErrorResponse(data) ? data.error : response.statusText;
-    throw new ApiError(response.status, message || "Request failed");
+    throw new ApiError(response.status, message || "Request failed", {
+      retryAfter: retryAfterMs(response.headers.get("Retry-After")),
+    });
   }
   if (data === undefined) {
     throw new ApiError(response.status, "Unexpected response from the server");

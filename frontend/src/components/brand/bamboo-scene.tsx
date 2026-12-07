@@ -3,8 +3,11 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   entrancePose,
   layoutScene,
+  movePose,
   poseTransforms,
+  progressPose,
   restPose,
+  samePlace,
   type PandaPose,
   type SceneLayout,
 } from "@/components/brand/panda-rig";
@@ -16,7 +19,7 @@ interface Size {
 }
 
 function applyPose(svg: SVGSVGElement, layout: SceneLayout, pose: PandaPose) {
-  for (const [part, transform] of Object.entries(poseTransforms(layout.scale, pose))) {
+  for (const [part, transform] of Object.entries(poseTransforms(layout, pose))) {
     for (const group of svg.querySelectorAll(`[data-part="${part}"]`)) {
       group.setAttribute("transform", transform);
     }
@@ -26,6 +29,11 @@ function applyPose(svg: SVGSVGElement, layout: SceneLayout, pose: PandaPose) {
 interface BambooSceneProps {
   /** Play the climb-down entrance once on mount (skipped for reduced motion). */
   entrance?: boolean;
+  /**
+   * Intake progress from 0 to 1, which places a smaller panda along the stalk. Omit for the
+   * welcome pose; `null` (still loading) keeps the current pose, or hides a panda not yet shown.
+   */
+  progress?: number | null;
   className?: string;
 }
 
@@ -34,7 +42,7 @@ interface BambooSceneProps {
  * pass behind the stalk and gripping paws in front of it. Decorative only; progress must
  * also be conveyed in text.
  */
-export function BambooScene({ entrance = false, className }: BambooSceneProps) {
+export function BambooScene({ entrance = false, progress, className }: BambooSceneProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   // Gradient and pattern ids must be unique per instance.
@@ -60,44 +68,69 @@ export function BambooScene({ entrance = false, className }: BambooSceneProps) {
     return () => observer.disconnect();
   }, []);
 
+  // While an intake loads, hold on to the last known position instead of jumping around.
+  const [held, setHeld] = useState(progress);
+  if (progress !== null && progress !== held) setHeld(progress);
+
   const layout = useMemo(() => size && layoutScene(size.width, size.height), [size]);
-  // Pose transforms are written directly to the SVG so the animation never re-renders React.
-  const layoutRef = useRef<SceneLayout | null>(null);
-  const animating = useRef(false);
+  const target = useMemo(() => {
+    if (!layout || held === null) return null;
+    return held === undefined ? restPose(layout) : progressPose(layout, held);
+  }, [layout, held]);
+
+  // Poses are written directly to the SVG so motion never re-renders React.
+  const shown = useRef<{ layout: SceneLayout; pose: PandaPose } | null>(null);
   const played = useRef(false);
 
   useLayoutEffect(() => {
-    layoutRef.current = layout;
-    if (layout && svgRef.current && !animating.current) {
-      applyPose(svgRef.current, layout, restPose(layout));
-    }
-  }, [layout]);
-
-  const ready = layout !== null;
-  useLayoutEffect(() => {
     const svg = svgRef.current;
-    if (!svg || !ready || !entrance || played.current) return;
-    played.current = true;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!svg || !layout || !target) return;
+    const show = (pose: PandaPose) => {
+      applyPose(svg, layout, pose);
+      shown.current = { layout, pose };
+    };
+    // A small size change (a taller page, a scrollbar appearing) keeps the shown pose, converted
+    // so the panda stays at the same on-screen position and size; a real resize jumps.
+    const previous = shown.current;
+    const ratio = previous ? previous.layout.width / layout.width : 0;
+    const from = !previous
+      ? null
+      : previous.layout === layout
+        ? previous.pose
+        : Math.abs(ratio - 1) < 0.1
+          ? {
+              ...previous.pose,
+              y: previous.pose.y * ratio,
+              zoom: (previous.pose.zoom * previous.layout.scale * ratio) / layout.scale,
+            }
+          : null;
+    const startEntrance = entrance && !played.current;
+    if (startEntrance) played.current = true;
 
-    animating.current = true;
+    // Progress changes take one climbing step. A width change, reduced motion or a freshly
+    // opened intake (nothing seen to move from) puts the panda straight in place.
+    const timeline = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? null
+      : startEntrance
+        ? (seconds: number) => entrancePose(seconds, layout)
+        : from && !samePlace(from, target) && (played.current || from.zoom !== 1)
+          ? (seconds: number) => movePose(seconds, from, target, layout)
+          : null;
+    if (!timeline) {
+      show(target);
+      return;
+    }
+
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const current = layoutRef.current;
-      if (!current) return;
-      const pose = entrancePose((now - start) / 1000, current);
-      applyPose(svg, current, pose ?? restPose(current));
+      const pose = timeline((now - start) / 1000);
+      show(pose ?? target);
       if (pose) frame = requestAnimationFrame(tick);
-      else animating.current = false;
     };
     tick(start);
-    return () => {
-      cancelAnimationFrame(frame);
-      animating.current = false;
-      if (layoutRef.current) applyPose(svg, layoutRef.current, restPose(layoutRef.current));
-    };
-  }, [ready, entrance]);
+    return () => cancelAnimationFrame(frame);
+  }, [layout, target, entrance]);
 
   const height = layout?.height ?? 780;
 
@@ -147,27 +180,29 @@ export function BambooScene({ entrance = false, className }: BambooSceneProps) {
         </pattern>
       </defs>
 
+      {/* Fixed backdrop for the welcome pose; it fades out once the panda starts climbing. */}
       {layout && (
-        <>
-          <ellipse
-            cx="261"
-            cy={layout.endY + layout.scale * 355}
-            rx="232"
-            ry={layout.scale * 267}
-            className="fill-rose"
-            opacity=".52"
-          />
-          <ellipse
-            cx="256"
-            cy={layout.endY + layout.scale * 627}
-            rx={layout.scale * 120}
-            ry="11"
-            fill="#a96c8420"
-          />
-        </>
+        <ellipse
+          cx="261"
+          cy={layout.endY + layout.scale * 355}
+          rx="232"
+          ry={layout.scale * 267}
+          className="fill-rose transition-opacity duration-700"
+          style={{ opacity: held === undefined ? 0.52 : 0 }}
+        />
+      )}
+      {/* The ground shadow marks where the welcome panda comes to rest. */}
+      {layout && held === undefined && (
+        <ellipse
+          cx="256"
+          cy={layout.endY + layout.scale * 627}
+          rx={layout.scale * 120}
+          ry="11"
+          fill="#a96c8420"
+        />
       )}
 
-      {layout && (
+      {target && (
         <g data-part="behind">
           <g data-part="rear">
             <path
@@ -190,7 +225,7 @@ export function BambooScene({ entrance = false, className }: BambooSceneProps) {
         <path d="M143 72Q187 80 192 112Q155 104 143 72Z" />
       </g>
 
-      {layout && (
+      {target && (
         <g data-part="front">
           <g data-part="torso">
             <path

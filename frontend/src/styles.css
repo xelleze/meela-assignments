@@ -3,48 +3,136 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* along. palette. The accent uses the existing HTML value (#93435f); the earlier
+   #a34f70 proposal is not used. Text pairs were checked for WCAG AA contrast. */
+:root {
+  --frame: #efdce2;
+  --canvas: #fcf0f3;
+  --rose: #edb9ca;
+  --surface: #fffcfd;
+  --ink: #30232b;
+  --brand: #93435f;
+  --brand-subtle: #f8e6ec;
+  --muted-ink: #6d5862;
+  --bamboo: #a4a96f;
+  --bamboo-node: #d9dca8;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --primary: var(--ink);
+  --primary-foreground: #fff;
+  --muted: #f6e6eb;
+  --muted-foreground: var(--muted-ink);
+  --accent: var(--brand-subtle);
+  --destructive: #b3261e;
+  /* Decorative dividers vs. form-control outlines (the latter need 3:1 contrast). */
+  --border: #e3cdd5;
+  --input: #9c7f8b;
+  --ring: var(--brand);
+  --radius: 0.75rem;
+  /* Space between the viewport edge and the rounded app screen. */
+  --frame-gap: clamp(12px, 2.4vw, 36px);
+}
+
 @theme inline {
+  --color-frame: var(--frame);
+  --color-canvas: var(--canvas);
+  --color-rose: var(--rose);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-brand: var(--brand);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-bamboo: var(--bamboo);
+  --color-bamboo-node: var(--bamboo-node);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--background);
+  --color-card: var(--card);
   --color-card-foreground: var(--foreground);
-  --color-popover: var(--background);
+  --color-popover: var(--card);
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--background);
+  --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--muted);
-  --color-secondary-foreground: var(--primary);
+  --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--muted);
-  --color-accent-foreground: var(--primary);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
-  --color-input: var(--border);
+  --color-input: var(--input);
   --color-ring: var(--ring);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-}
+  --radius-screen: 1.625rem;
 
-:root {
-  --background: white;
-  --foreground: var(--color-neutral-950);
-  --primary: var(--color-neutral-900);
-  --muted: var(--color-neutral-100);
-  --muted-foreground: var(--color-neutral-600);
-  --destructive: var(--color-red-600);
-  --border: var(--color-neutral-200);
-  --ring: var(--color-neutral-400);
-  --radius: 0.625rem;
+  --shadow-screen: 0 12px 42px #754b5d17;
+
+  /* Existing system stack; no external fonts until typography is agreed. */
+  --font-sans:
+    ui-rounded, "Avenir Next", Avenir, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+
+  --text-wordmark: clamp(1.625rem, 1.1rem + 1.2vw, 2.5rem);
+  --text-wordmark--line-height: 1;
+  --text-wordmark--letter-spacing: -0.05em;
+  --text-wordmark--font-weight: 680;
+
+  --text-eyebrow: clamp(0.6875rem, 0.55rem + 0.5vw, 1rem);
+  --text-eyebrow--line-height: 1.4;
+  --text-eyebrow--letter-spacing: 0.045em;
+  --text-eyebrow--font-weight: 690;
+
+  --text-display: clamp(1.875rem, 1rem + 3.5vw, 4.25rem);
+  --text-display--line-height: 1.09;
+  --text-display--letter-spacing: -0.045em;
+  --text-display--font-weight: 650;
+
+  --text-heading: clamp(1.5rem, 1.1rem + 1.4vw, 2.25rem);
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.03em;
+  --text-heading--font-weight: 650;
+
+  --text-lead: clamp(1.0625rem, 0.8rem + 1.1vw, 1.625rem);
+  --text-lead--line-height: 1.45;
+
+  --text-hint: clamp(0.8125rem, 0.75rem + 0.3vw, 1.125rem);
+  --text-hint--line-height: 1.5;
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+  html {
+    @apply bg-frame;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-frame font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

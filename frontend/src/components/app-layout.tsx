@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { Outlet } from "react-router";
+
+import { BambooProgress } from "@/components/brand/bamboo-progress";
+import { BambooScene } from "@/components/brand/bamboo-scene";
+import { BrandHeader } from "@/components/brand/brand-header";
+
+interface AppFrameProps {
+  children: ReactNode;
+  /** Context label beside the wordmark. */
+  descriptor?: string;
+  /** Header slot opposite the logo, reserved for the autosave indicator. */
+  status?: ReactNode;
+  /** Intake progress; omit where there is none, e.g. on the welcome page. */
+  progress?: { value: number; label: string };
+}
+
+/**
+ * Shared page frame: brand header, content column and the full-height bamboo artwork.
+ * Phones get horizontal bamboo progress above the content instead of the side artwork.
+ */
+export function AppFrame({ children, descriptor, status, progress }: AppFrameProps) {
+  return (
+    <div className="min-h-svh p-(--frame-gap)">
+      <div className="relative isolate flex min-h-[calc(100svh_-_2*var(--frame-gap))] flex-col overflow-hidden rounded-screen bg-background p-[clamp(20px,4vw,64px)] shadow-screen">
+        <BrandHeader descriptor={descriptor} status={status} />
+        <div className="relative z-10 flex flex-1 flex-col md:w-[49%] md:max-w-155">
+          {progress && (
+            <BambooProgress className="mt-6" value={progress.value} label={progress.label} />
+          )}
+          <main className="flex flex-1 flex-col justify-center py-9 md:py-14">{children}</main>
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 right-[2%] -z-10 hidden w-[46%] md:block">
+          <BambooScene />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Layout route: pages render into one frame, so the header and artwork stay mounted while
+ * the route changes. Progress and save status will come from intake state once it exists.
+ */
+export function AppLayout() {
+  return (
+    <AppFrame>
+      <Outlet />
+    </AppFrame>
+  );
+}
